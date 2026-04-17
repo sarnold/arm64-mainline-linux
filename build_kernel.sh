@@ -1,24 +1,9 @@
-#!/bin/sh -e
+#!/bin/bash -e
+
+# SPDX-FileCopyrightText: 2009 Robert Nelson <robertcnelson@gmail.com>
+# SPDX-FileCopyrightText: 2026 Stephen Arnold <stephen.arnold42@gmail.com>
 #
-# Copyright (c) 2009-2024 Robert Nelson <robertcnelson@gmail.com>
-#
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-#
-# The above copyright notice and this permission notice shall be included in
-# all copies or substantial portions of the Software.
-#
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-# THE SOFTWARE.
+# SPDX-License-Identifier: MIT
 
 DIR=$PWD
 git_bin=$(which git)
@@ -52,12 +37,24 @@ copy_defconfig () {
 		make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" rcn-ee_defconfig
 	fi
 	make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" olddefconfig
+	CFG_FRAGMENTS=""
+	if [ -e ../patches/fragments ] ; then
+		readarray -d '' fragments < <(find "${DIR}/patches" -name \*.cfg -print0)
+		size="${#fragments[@]}"
+		if [ "$size" -ne 0 ] ; then
+			./scripts/kconfig/merge_config.sh -m "${DIR}/patches/${config}" "${fragments[@]}"
+			CFG_FRAGMENTS="$size"
+		fi
+		make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" olddefconfig
+	fi
 	cd "${DIR}/" || exit
 }
 
 make_menuconfig () {
 	cd "${DIR}/KERNEL" || exit
-	make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" "${config}"
+	if [ ! -n "CFG_FRAGMENTS" ] ; then
+		make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" "${config}"
+	fi
 	make ARCH=${KERNEL_ARCH} CROSS_COMPILE="${CC}" menuconfig
 	./scripts/config --disable CONFIG_LOCALVERSION_AUTO
 	./scripts/config --disable CONFIG_DEBUG_INFO
